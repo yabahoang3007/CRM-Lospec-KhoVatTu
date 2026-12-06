@@ -61,6 +61,9 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
   const [customerOrders, setCustomerOrders] = useState([]);
   const [selectedOrderId, setSelectedOrderId] = useState("");
   const [loadingOrderItems, setLoadingOrderItems] = useState(false);
+  // Chỉ hiện 1 cách lấy hàng trả tại 1 thời điểm — tránh rối vì vừa có gợi ý
+  // hóa đơn, vừa có ô tìm tay cùng lúc trên màn hình.
+  const [mode, setMode] = useState("order");
   const [items, setItems] = useState([]);
   const [discount, setDiscount] = useState("0");
   const [notes, setNotes] = useState("");
@@ -75,6 +78,7 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
       setPurchasedProducts([]);
       setCustomerOrders([]);
       setSelectedOrderId("");
+      setMode("order");
       api
         .get("/settings")
         .then(({ data }) => setSettings(data || {}))
@@ -88,7 +92,13 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
           .get("/orders", {
             params: { customer_id: entity.id, status: "completed" },
           })
-          .then(({ data }) => setCustomerOrders((data || []).slice(0, 30)))
+          .then(({ data }) => {
+            const rows = (data || []).slice(0, 30);
+            setCustomerOrders(rows);
+            // Khách chưa có hóa đơn nào thì chuyển thẳng sang tìm tay, đỡ
+            // phải tự bấm qua tab "Tìm sản phẩm thủ công".
+            if (rows.length === 0) setMode("manual");
+          })
           .catch(() => {});
       }
     }
@@ -263,82 +273,131 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          {customerOrders.length > 0 && (
-            <div className="space-y-2">
-              <Label className="flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5" /> Gợi ý từ hóa đơn đã mua
-                (chọn để tự điền danh sách hàng)
-              </Label>
-              <Select
-                value={selectedOrderId}
-                onValueChange={handleSelectOrder}
-                disabled={loadingOrderItems}
+          <div className="space-y-2">
+            <Label>Bước 1 — Chọn cách lấy hàng trả</Label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setMode("order")}
+                className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                  mode === "order"
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                    : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                }`}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="-- Chọn hóa đơn của khách --" />
-                </SelectTrigger>
-                <SelectContent>
-                  {customerOrders.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.order_number} — {formatDateShort(o.created_at)} —{" "}
-                      {formatCurrency(o.total)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <FileText className="h-4 w-4" /> Từ hóa đơn đã mua
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("manual")}
+                className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                  mode === "manual"
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                    : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                <Search className="h-4 w-4" /> Tìm sản phẩm thủ công
+              </button>
+            </div>
+          </div>
+
+          {mode === "order" && (
+            <div className="space-y-2">
+              <Label className="text-gray-600 font-normal">
+                Chọn 1 hóa đơn của khách — hệ thống tự điền toàn bộ hàng trong
+                hóa đơn đó, chỉnh lại số lượng nếu khách chỉ trả 1 phần.
+              </Label>
+              {customerOrders.length === 0 ? (
+                <div className="text-sm text-gray-500 border rounded-md p-3 bg-gray-50">
+                  Khách này chưa có hóa đơn nào đã mua — chuyển sang{" "}
+                  <button
+                    type="button"
+                    className="text-emerald-700 underline"
+                    onClick={() => setMode("manual")}
+                  >
+                    tìm sản phẩm thủ công
+                  </button>
+                  .
+                </div>
+              ) : (
+                <Select
+                  value={selectedOrderId}
+                  onValueChange={handleSelectOrder}
+                  disabled={loadingOrderItems}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="-- Chọn hóa đơn của khách --" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {customerOrders.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.order_number} — {formatDateShort(o.created_at)} —{" "}
+                        {formatCurrency(o.total)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           )}
 
-          <div className="space-y-2 relative">
-            <Label>Tìm sản phẩm trả lại (theo tên hoặc mã)</Label>
-            <Input
-              placeholder="Nhập tên hoặc mã sản phẩm..."
-              value={searchTerm}
-              icon={<Search size={18} />}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onFocus={() => setInputFocused(true)}
-              onBlur={() => setTimeout(() => setInputFocused(false), 150)}
-            />
-            {(inputFocused || searchTerm) && (
-              <div className="absolute z-10 w-full bg-white border rounded-md shadow-lg mt-1 max-h-56 overflow-y-auto">
-                {searching ? (
-                  <div className="p-3 text-sm text-gray-500 flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Đang tìm...
-                  </div>
-                ) : searchResults.length === 0 ? (
-                  <div className="p-3 text-sm text-gray-500">
-                    {searchTerm
-                      ? "Không tìm thấy sản phẩm"
-                      : "Khách này chưa có lịch sử mua hàng — gõ để tìm toàn bộ sản phẩm"}
-                  </div>
-                ) : (
-                  <>
-                    <div className="px-3 py-1.5 text-xs font-medium text-gray-500 bg-gray-50 sticky top-0">
-                      {searchFromHistory
-                        ? "Hàng khách này từng mua"
-                        : "Tất cả sản phẩm"}
+          {mode === "manual" && (
+            <div className="space-y-2 relative">
+              <Label className="text-gray-600 font-normal">
+                Gõ tên hoặc mã sản phẩm, bấm vào kết quả để thêm vào danh sách
+                trả hàng bên dưới.
+              </Label>
+              <Input
+                placeholder="Nhập tên hoặc mã sản phẩm..."
+                value={searchTerm}
+                icon={<Search size={18} />}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onFocus={() => setInputFocused(true)}
+                onBlur={() => setTimeout(() => setInputFocused(false), 150)}
+              />
+              {(inputFocused || searchTerm) && (
+                <div className="absolute z-10 w-full bg-white border rounded-md shadow-lg mt-1 max-h-56 overflow-y-auto">
+                  {searching ? (
+                    <div className="p-3 text-sm text-gray-500 flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Đang tìm...
                     </div>
-                    {searchResults.map((p) => (
-                    <button
-                      type="button"
-                      key={p.id}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex justify-between gap-2"
-                      onClick={() => addItem(p)}
-                    >
-                      <span>
-                        {p.name}{" "}
-                        <span className="text-gray-400">[{p.sku}]</span>
-                      </span>
-                      <span className="text-gray-600 shrink-0">
-                        {formatCurrency(p.price)}
-                      </span>
-                    </button>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                  ) : searchResults.length === 0 ? (
+                    <div className="p-3 text-sm text-gray-500">
+                      {searchTerm
+                        ? "Không tìm thấy sản phẩm"
+                        : "Khách này chưa có lịch sử mua hàng — gõ để tìm toàn bộ sản phẩm"}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="px-3 py-1.5 text-xs font-medium text-gray-500 bg-gray-50 sticky top-0">
+                        {searchFromHistory
+                          ? "Hàng khách này từng mua"
+                          : "Tất cả sản phẩm"}
+                      </div>
+                      {searchResults.map((p) => (
+                      <button
+                        type="button"
+                        key={p.id}
+                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex justify-between gap-2"
+                        onClick={() => addItem(p)}
+                      >
+                        <span>
+                          {p.name}{" "}
+                          <span className="text-gray-400">[{p.sku}]</span>
+                        </span>
+                        <span className="text-gray-600 shrink-0">
+                          {formatCurrency(p.price)}
+                        </span>
+                      </button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <Label className="block pt-2">Bước 2 — Danh sách hàng trả</Label>
 
           <Table className="border">
             <TableHeader>

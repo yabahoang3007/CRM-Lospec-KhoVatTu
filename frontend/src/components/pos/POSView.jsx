@@ -420,6 +420,7 @@ export function POSView() {
             size="icon"
             onClick={fetchData}
             disabled={loading}
+            title="Làm mới danh sách sản phẩm"
           >
             <RotateCcw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
@@ -490,6 +491,9 @@ export function POSView() {
             <CardTitle className="text-lg">Giỏ hàng</CardTitle>
             <Badge variant="secondary">{cart.length} món</Badge>
           </div>
+          <Label className="text-xs text-gray-500 font-normal">
+            Khách hàng (bỏ trống nếu bán lẻ)
+          </Label>
           <div className="flex gap-2">
             <Select
               value={selectedCustomer?.id || "guest"}
@@ -520,6 +524,7 @@ export function POSView() {
               size="icon"
               variant="outline"
               onClick={() => setShowCustomerForm(true)}
+              title="Thêm khách hàng mới"
             >
               <UserPlus className="h-4 w-4 text-blue-600" />
             </Button>
@@ -767,13 +772,15 @@ export function POSView() {
               className="border-rose-100 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
               onClick={clearCart}
               disabled={cart.length === 0}
+              title="Xóa toàn bộ giỏ hàng"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4 mr-1" /> Xóa giỏ
             </Button>
             <Button
               variant="default"
               onClick={() => setShowPaymentDialog(true)}
               disabled={cart.length === 0}
+              title="Mở màn hình xác nhận thanh toán"
             >
               <CreditCard className="mr-1 h-4 w-4" />
               Thanh toán

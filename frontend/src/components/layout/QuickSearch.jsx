@@ -82,10 +82,15 @@ export function QuickSearch() {
     const q = norm(query.trim());
     const allowed = (roles) => roles.includes(role);
 
-    const functions = menuItems
-      .filter((m) => allowed(m.roles))
-      .filter((m) => !q || norm(m.name).includes(q))
-      .map((m) => ({ key: `fn-${m.path}`, group: "Chức năng", label: m.name, Icon: m.icon, path: m.path }));
+    // Chỉ liệt kê "Chức năng" (toàn bộ trang) khi người dùng ĐÃ gõ chữ gì đó —
+    // để lúc mới mở, màn hình chỉ có "Thao tác nhanh" (4 việc) cho đỡ rối mắt.
+    // Muốn xem hết chức năng thì dùng khối "Tất cả chức năng" ở trang Tổng quan.
+    const functions = q
+      ? menuItems
+          .filter((m) => allowed(m.roles))
+          .filter((m) => norm(m.name).includes(q))
+          .map((m) => ({ key: `fn-${m.path}`, group: "Chức năng", label: m.name, Icon: m.icon, path: m.path }))
+      : [];
 
     const actions = quickActions
       .filter((a) => allowed(a.roles))
@@ -147,16 +152,18 @@ export function QuickSearch() {
         type="button"
         onClick={() => setOpen(true)}
         className="hidden md:flex items-center gap-2 bg-emerald-500/40 hover:bg-emerald-500 text-gray-50 rounded-lg px-3 h-10 min-w-[260px] transition-colors"
-        title="Tra cứu nhanh (Ctrl+K)"
+        title="Tìm kiếm & thao tác nhanh — gõ tên khách/sản phẩm hoặc chọn 1 việc cần làm"
       >
         <Search className="h-4 w-4" />
-        <span className="text-sm text-gray-100 flex-1 text-left">Tra cứu nhanh...</span>
+        <span className="text-sm text-gray-100 flex-1 text-left">
+          Tìm kiếm & thao tác nhanh...
+        </span>
         <kbd className="text-[10px] bg-emerald-700/60 px-1.5 py-0.5 rounded text-gray-100">Ctrl K</kbd>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden top-[20%] translate-y-0">
-          <DialogTitle className="sr-only">Tra cứu nhanh</DialogTitle>
+          <DialogTitle className="sr-only">Tìm kiếm & thao tác nhanh</DialogTitle>
           <div className="flex items-center gap-2 border-b px-4">
             <Search className="h-5 w-5 text-gray-500" />
             <input
@@ -164,15 +171,24 @@ export function QuickSearch() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onInputKey}
-              placeholder="Tìm chức năng, khách hàng, nhà cung cấp, sản phẩm..."
+              placeholder="Gõ tên khách hàng, sản phẩm, nhà cung cấp..."
               className="flex-1 h-12 outline-none text-sm bg-transparent"
             />
           </div>
 
+          {!query.trim() && (
+            <div className="px-4 pt-2 text-xs text-gray-500">
+              Chưa biết tìm gì? Chọn nhanh 1 việc bên dưới, hoặc gõ chữ để tìm
+              khách hàng/sản phẩm/nhà cung cấp.
+            </div>
+          )}
+
           <div className="max-h-[360px] overflow-y-auto py-2">
             {results.length === 0 ? (
               <div className="px-4 py-8 text-center text-sm text-gray-500">
-                {loadingData ? "Đang tải dữ liệu..." : "Không tìm thấy kết quả phù hợp"}
+                {loadingData
+                  ? "Đang tải dữ liệu..."
+                  : "Không tìm thấy kết quả phù hợp — thử gõ tên khác"}
               </div>
             ) : (
               results.map((item, i) => {
