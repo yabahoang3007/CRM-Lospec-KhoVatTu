@@ -31,6 +31,7 @@ import {
 import { toast } from "sonner";
 import { printReceipt } from "./ReceiptPrinter";
 import { printStockExportSlip } from "./StockExportReceiptPrinter";
+import { PrintTemplateDialog } from "./PrintTemplateDialog";
 
 export function POSOrderHistory() {
   const [orders, setOrders] = useState([]);
@@ -38,6 +39,8 @@ export function POSOrderHistory() {
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [printOrder, setPrintOrder] = useState(null);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
 
   useEffect(() => {
     fetchOrders();
@@ -74,14 +77,24 @@ export function POSOrderHistory() {
   };
 
   const handleViewDetail = async (orderId) => {
-    const { data } = await api.get(`/orders/${orderId}`);
-    console.log("DETAIL ORDER API:", data);
     try {
       const { data } = await api.get(`/orders/${orderId}`);
       setSelectedOrder(data);
       setShowDetail(true);
     } catch (error) {
       toast.error("Lỗi tải chi tiết đơn hàng");
+    }
+  };
+
+  // In ngay từ danh sách (không cần mở chi tiết trước) — khớp luồng KiotViet:
+  // bấm "In" trên 1 dòng hóa đơn là hiện popup chọn mẫu luôn.
+  const handleOpenPrintFromList = async (orderId) => {
+    try {
+      const { data } = await api.get(`/orders/${orderId}`);
+      setPrintOrder(data);
+      setShowPrintDialog(true);
+    } catch (error) {
+      toast.error("Lỗi tải hóa đơn để in");
     }
   };
 
@@ -117,50 +130,48 @@ export function POSOrderHistory() {
     );
   };
 
-  const handlePrintReceipt = async () => {
+  const handlePrintReceipt = async (order) => {
     let balanceBefore = null;
     let balanceAfter = null;
 
     // In lại đơn cũ: chỉ ước tính công nợ cũ/còn lại nếu đơn còn đang
     // "chưa thu" (unpaid) — đơn đã thu đủ thì không cần hiển thị dòng này.
-    if (selectedOrder.customer_id && selectedOrder.payment_status === "unpaid") {
+    if (order.customer_id && order.payment_status === "unpaid") {
       try {
-        const { data } = await api.get(
-          `/debts/customers/${selectedOrder.customer_id}`
-        );
+        const { data } = await api.get(`/debts/customers/${order.customer_id}`);
         balanceAfter = Number(data.balance) || 0;
-        balanceBefore = balanceAfter - Number(selectedOrder.total || 0);
+        balanceBefore = balanceAfter - Number(order.total || 0);
       } catch (error) {
         console.error("Lỗi tải công nợ khách hàng:", error);
       }
     }
 
     printReceipt({
-      order: selectedOrder,
-      items: selectedOrder.items,
+      order,
+      items: order.items,
       settings,
       customer: {
-        name: selectedOrder.customer_name,
-        phone: selectedOrder.customer_phone,
-        address: selectedOrder.customer_address,
+        name: order.customer_name,
+        phone: order.customer_phone,
+        address: order.customer_address,
       },
-      customerName: selectedOrder.customer_name || "Khách lẻ",
+      customerName: order.customer_name || "Khách lẻ",
       paymentInfo: {
-        method: selectedOrder.payment_method,
+        method: order.payment_method,
       },
       balanceBefore,
       balanceAfter,
     });
   };
 
-  const handlePrintStockExportSlip = () => {
+  const handlePrintStockExportSlip = (order) => {
     printStockExportSlip({
-      order: selectedOrder,
-      items: selectedOrder.items,
+      order,
+      items: order.items,
       customer: {
-        name: selectedOrder.customer_name,
-        phone: selectedOrder.customer_phone,
-        address: selectedOrder.customer_address,
+        name: order.customer_name,
+        phone: order.customer_phone,
+        address: order.customer_address,
       },
       settings,
     });
@@ -263,8 +274,18 @@ export function POSOrderHistory() {
                     size="icon"
                     onClick={() => handleViewDetail(order.id)}
                     className="text-blue-600 hover:bg-blue-50"
+                    title="Xem chi tiết"
                   >
                     <Eye className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleOpenPrintFromList(order.id)}
+                    className="text-gray-600 hover:bg-gray-100"
+                    title="In"
+                  >
+                    <Printer className="h-4 w-4" />
                   </Button>
                 </TableCell>
               </TableRow>
@@ -388,17 +409,28 @@ export function POSOrderHistory() {
                 <Button variant="outline" onClick={() => setShowDetail(false)}>
                   Đóng
                 </Button>
-                <Button variant="outline" onClick={handlePrintStockExportSlip}>
-                  <Printer className="h-4 w-4 mr-1" /> In phiếu xuất kho
-                </Button>
-                <Button onClick={handlePrintReceipt}>
-                  <Printer className="h-4 w-4 mr-1" /> In hóa đơn
+                <Button
+                  onClick={() => {
+                    setPrintOrder(selectedOrder);
+                    setShowPrintDialog(true);
+                  }}
+                >
+                  <Printer className="h-4 w-4 mr-1" /> In
                 </Button>
               </DialogFooter>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      <PrintTemplateDialog
+        open={showPrintDialog}
+        onOpenChange={setShowPrintDialog}
+        onPrintInvoice={() => printOrder && handlePrintReceipt(printOrder)}
+        onPrintStockExport={() =>
+          printOrder && handlePrintStockExportSlip(printOrder)
+        }
+      />
     </div>
   );
 }

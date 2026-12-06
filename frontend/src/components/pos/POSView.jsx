@@ -44,6 +44,7 @@ import { toast } from "sonner";
 import { CustomerFormDialog } from "../customer/CustomerFormDialog";
 import { printReceipt } from "./ReceiptPrinter";
 import { printStockExportSlip } from "./StockExportReceiptPrinter";
+import { PrintTemplateDialog } from "./PrintTemplateDialog";
 
 export function POSView() {
   const [products, setProducts] = useState([]);
@@ -73,6 +74,7 @@ export function POSView() {
 
   // Receipt State
   const [showReceipt, setShowReceipt] = useState(false);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
   const [lastOrderItems, setLastOrderItems] = useState([]);
   const [lastOrderCustomer, setLastOrderCustomer] = useState(null);
@@ -888,15 +890,19 @@ export function POSView() {
             <Button variant="outline" onClick={handleCloseReceipt}>
               Đóng
             </Button>
-            <Button variant="outline" onClick={handlePrintStockExportSlip}>
-              <Printer className="mr-1 h-4 w-4" /> Phiếu xuất kho
-            </Button>
-            <Button onClick={handlePrintReceipt}>
-              <Printer className="mr-1 h-4 w-4" /> In hóa đơn
+            <Button onClick={() => setShowPrintDialog(true)}>
+              <Printer className="mr-1 h-4 w-4" /> In
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PrintTemplateDialog
+        open={showPrintDialog}
+        onOpenChange={setShowPrintDialog}
+        onPrintInvoice={handlePrintReceipt}
+        onPrintStockExport={handlePrintStockExportSlip}
+      />
 
       <CustomerFormDialog
         open={showCustomerForm}
