@@ -16,6 +16,7 @@ import Report from "./pages/Report";
 import Staff from "./pages/Staff";
 import Finance from "./pages/Finance";
 import Debt from "./pages/Debt";
+import Quote from "./pages/Quote";
 import Setting from "./pages/Setting";
 import { Toaster } from "sonner";
 import Attendance from "./pages/Attendance";
@@ -50,6 +51,7 @@ const App = () => {
               <Route path="/warehouses" element={<Warehouse />} />"
               <Route path="/suppliers" element={<Supplier />} />
               <Route path="/debts" element={<Debt />} />
+              <Route path="/quotes" element={<Quote />} />
               <Route path="/finances" element={<Finance />} />
               <Route path="/attendance" element={<Attendance />} />
             </Route>

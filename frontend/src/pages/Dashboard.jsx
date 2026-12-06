@@ -13,6 +13,7 @@ import { DashboardStats } from "../components/dashboard/DashboardStats";
 import { QuickActions } from "../components/dashboard/QuickActions";
 import { RecentOrders } from "../components/dashboard/RecentOrders";
 import { LowStockAlert } from "../components/dashboard/LowStockAlert";
+import { FeatureMenuGrid } from "../components/dashboard/FeatureMenuGrid";
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -67,6 +68,11 @@ export default function Dashboard() {
 
       {/* 2. THỐNG KÊ HÔM NAY */}
       <DashboardStats stats={stats} />
+
+      {/* BẢNG TỔNG HỢP CHỨC NĂNG — truy cập nhanh mọi màn hình */}
+      <div className="mt-4">
+        <FeatureMenuGrid />
+      </div>
 
       {/* 3. MAIN CONTENT GRID */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">

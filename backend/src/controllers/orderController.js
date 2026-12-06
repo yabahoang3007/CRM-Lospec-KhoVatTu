@@ -4,7 +4,7 @@ import crypto from "crypto";
 // Lấy danh sách đơn hàng (Đã sửa để hỗ trợ filter ngày)
 export const getOrders = async (req, res) => {
   try {
-    const { startDate, endDate, status } = req.query;
+    const { startDate, endDate, status, customer_id } = req.query;
 
     let query = `
       SELECT o.*, c.name as customer_name, u.full_name as staff_name
@@ -20,6 +20,12 @@ export const getOrders = async (req, res) => {
     if (status && status !== "all") {
       query += ` AND o.status = $${idx++}`;
       params.push(status);
+    }
+
+    // ✅ Filter theo khách hàng (dùng cho gợi ý chọn hóa đơn khi trả hàng)
+    if (customer_id) {
+      query += ` AND o.customer_id = $${idx++}`;
+      params.push(customer_id);
     }
 
     // ✅ Filter theo ngày (Quan trọng cho Báo cáo Tài chính)

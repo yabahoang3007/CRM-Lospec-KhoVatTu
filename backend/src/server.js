@@ -15,6 +15,7 @@ import financeRouter from "./routes/financeRoute.js";
 import settingRouter from "./routes/settingRoute.js";
 import promotionRouter from "./routes/promotionRoute.js";
 import debtRouter from "./routes/debtRoute.js";
+import quoteRouter from "./routes/quoteRoute.js";
 
 dotenv.config();
 // 80: khớp EXPOSE 80 trong Dockerfile (backend giờ tự phục vụ luôn cả giao
@@ -40,6 +41,7 @@ app.use("/api/reports", reportRouter);
 app.use("/api/finances", financeRouter);
 app.use("/api/settings", settingRouter);
 app.use("/api/debts", debtRouter);
+app.use("/api/quotes", quoteRouter);
 
 // Phục vụ luôn giao diện web tĩnh (frontend/dist) nếu có mặt trong image —
 // dùng cho deploy gộp 1 container (không cần container nginx riêng proxy

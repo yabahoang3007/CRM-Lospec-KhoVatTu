@@ -8,6 +8,7 @@ import {
   Truck,
   Wallet,
   HandCoins,
+  FileSpreadsheet,
 } from "lucide-react";
 
 // Danh sách chức năng dùng chung cho Sidebar và thanh tra cứu nhanh.
@@ -54,6 +55,12 @@ export const menuItems = [
     icon: HandCoins,
     name: "Công nợ & Thu chi",
     path: "/debts",
+    roles: ["staff", "manager", "admin"],
+  },
+  {
+    icon: FileSpreadsheet,
+    name: "Báo giá",
+    path: "/quotes",
     roles: ["staff", "manager", "admin"],
   },
   {

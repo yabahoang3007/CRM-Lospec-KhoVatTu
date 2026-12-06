@@ -20,9 +20,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Loader2, Search, Trash2, PackageX } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Loader2, Search, Trash2, PackageX, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { printReturnReceipt } from "./ReturnReceiptPrinter";
+
+const formatDateShort = (date) =>
+  date
+    ? new Date(date).toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      })
+    : "";
 
 const formatCurrency = (val) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
@@ -42,6 +58,9 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
   const [searchFromHistory, setSearchFromHistory] = useState(false);
   const [purchasedProducts, setPurchasedProducts] = useState([]);
   const [inputFocused, setInputFocused] = useState(false);
+  const [customerOrders, setCustomerOrders] = useState([]);
+  const [selectedOrderId, setSelectedOrderId] = useState("");
+  const [loadingOrderItems, setLoadingOrderItems] = useState(false);
   const [items, setItems] = useState([]);
   const [discount, setDiscount] = useState("0");
   const [notes, setNotes] = useState("");
@@ -54,6 +73,8 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
       setSearchTerm("");
       setSearchResults([]);
       setPurchasedProducts([]);
+      setCustomerOrders([]);
+      setSelectedOrderId("");
       api
         .get("/settings")
         .then(({ data }) => setSettings(data || {}))
@@ -63,9 +84,42 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
           .get(`/debts/customers/${entity.id}/purchased-products`)
           .then(({ data }) => setPurchasedProducts(data || []))
           .catch(() => {});
+        api
+          .get("/orders", {
+            params: { customer_id: entity.id, status: "completed" },
+          })
+          .then(({ data }) => setCustomerOrders((data || []).slice(0, 30)))
+          .catch(() => {});
       }
     }
   }, [open, entity?.id]);
+
+  // Chọn 1 hóa đơn cũ của khách -> tự lấy toàn bộ sản phẩm trong hóa đơn đó
+  // ra làm gợi ý trả hàng, thay vì phải tìm & thêm thủ công từng món.
+  const handleSelectOrder = async (orderId) => {
+    setSelectedOrderId(orderId);
+    setLoadingOrderItems(true);
+    try {
+      const { data } = await api.get(`/orders/${orderId}`);
+      const orderItems = (data.items || []).map((it) => ({
+        product_id: it.product_id,
+        product_name: it.product_name,
+        product_sku: it.product_sku,
+        unit: it.unit,
+        unit_price: Number(it.unit_price) || 0,
+        quantity: Number(it.quantity) || 1,
+      }));
+      setItems(orderItems);
+      toast.success(
+        `Đã lấy ${orderItems.length} sản phẩm từ hóa đơn ${data.order_number}`
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error("Không lấy được danh sách hàng của hóa đơn này");
+    } finally {
+      setLoadingOrderItems(false);
+    }
+  };
 
   // Ưu tiên gợi ý từ danh sách hàng khách này từng mua; chỉ gọi API tìm
   // kiếm toàn bộ sản phẩm khi không khớp gì trong lịch sử mua của khách.
@@ -163,6 +217,7 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
           unit_price: Number(it.unit_price),
         })),
         discount: Number(discount) || 0,
+        order_id: selectedOrderId || null,
         notes: notes || null,
       };
 
@@ -208,6 +263,32 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
+          {customerOrders.length > 0 && (
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5" /> Gợi ý từ hóa đơn đã mua
+                (chọn để tự điền danh sách hàng)
+              </Label>
+              <Select
+                value={selectedOrderId}
+                onValueChange={handleSelectOrder}
+                disabled={loadingOrderItems}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="-- Chọn hóa đơn của khách --" />
+                </SelectTrigger>
+                <SelectContent>
+                  {customerOrders.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.order_number} — {formatDateShort(o.created_at)} —{" "}
+                      {formatCurrency(o.total)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="space-y-2 relative">
             <Label>Tìm sản phẩm trả lại (theo tên hoặc mã)</Label>
             <Input

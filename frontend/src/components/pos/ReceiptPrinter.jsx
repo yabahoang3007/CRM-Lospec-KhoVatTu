@@ -11,16 +11,15 @@ const formatCurrency = (value) =>
     value || 0
   );
 
-const formatDate = (date) =>
-  date
-    ? new Date(date).toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
+const formatDate = (date) => {
+  if (!date) return "";
+  const d = new Date(date);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mi} ${dd}/${mm}/${d.getFullYear()}`;
+};
 
 const formatDateLong = (date) => {
   if (!date) return "";
