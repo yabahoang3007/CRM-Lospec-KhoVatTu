@@ -27,11 +27,13 @@ import {
   Calendar,
   ShoppingBag,
   Printer,
+  PackageMinus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { printReceipt } from "./ReceiptPrinter";
 import { printStockExportSlip } from "./StockExportReceiptPrinter";
 import { PrintTemplateDialog } from "./PrintTemplateDialog";
+import { ReturnFormDialog } from "../debt/ReturnFormDialog";
 
 export function POSOrderHistory() {
   const [orders, setOrders] = useState([]);
@@ -41,6 +43,9 @@ export function POSOrderHistory() {
   const [showDetail, setShowDetail] = useState(false);
   const [printOrder, setPrintOrder] = useState(null);
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [returnEntity, setReturnEntity] = useState(null);
+  const [returnPresetOrder, setReturnPresetOrder] = useState(null);
+  const [showReturnDialog, setShowReturnDialog] = useState(false);
 
   useEffect(() => {
     fetchOrders();
@@ -95,6 +100,40 @@ export function POSOrderHistory() {
       setShowPrintDialog(true);
     } catch (error) {
       toast.error("Lỗi tải hóa đơn để in");
+    }
+  };
+
+  // Trả hàng thẳng từ danh sách (không cần mở chi tiết trước)
+  const handleOpenReturnFromList = async (orderId) => {
+    try {
+      const { data } = await api.get(`/orders/${orderId}`);
+      handleOpenReturn(data);
+    } catch (error) {
+      toast.error("Lỗi tải hóa đơn để trả hàng");
+    }
+  };
+
+  // Trả hàng ngay từ đơn đang xem — khách vào xem lại hóa đơn rồi trả hàng
+  // lẻ là thói quen phổ biến, nên bấm thẳng từ đây thay vì phải qua trang
+  // Công nợ tìm lại khách rồi tìm lại đúng hóa đơn.
+  const handleOpenReturn = async (order) => {
+    if (!order.customer_id) {
+      toast.error(
+        "Đơn hàng bán lẻ (không có khách hàng) không thể lập phiếu trả hàng"
+      );
+      return;
+    }
+    try {
+      const { data } = await api.get(`/debts/customers/${order.customer_id}`);
+      setReturnEntity(data);
+      setReturnPresetOrder({
+        id: order.id,
+        order_number: order.order_number,
+        items: order.items,
+      });
+      setShowReturnDialog(true);
+    } catch (error) {
+      toast.error("Không tải được thông tin công nợ khách hàng");
     }
   };
 
@@ -287,6 +326,15 @@ export function POSOrderHistory() {
                   >
                     <Printer className="h-4 w-4" />
                   </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleOpenReturnFromList(order.id)}
+                    className="text-amber-700 hover:bg-amber-50"
+                    title="Trả hàng"
+                  >
+                    <PackageMinus className="h-4 w-4" />
+                  </Button>
                 </TableCell>
               </TableRow>
             ))
@@ -410,6 +458,13 @@ export function POSOrderHistory() {
                   Đóng
                 </Button>
                 <Button
+                  variant="outline"
+                  className="border-amber-300 text-amber-700 hover:bg-amber-50"
+                  onClick={() => handleOpenReturn(selectedOrder)}
+                >
+                  <PackageMinus className="h-4 w-4 mr-1" /> Trả hàng
+                </Button>
+                <Button
                   onClick={() => {
                     setPrintOrder(selectedOrder);
                     setShowPrintDialog(true);
@@ -430,6 +485,14 @@ export function POSOrderHistory() {
         onPrintStockExport={() =>
           printOrder && handlePrintStockExportSlip(printOrder)
         }
+      />
+
+      <ReturnFormDialog
+        open={showReturnDialog}
+        onOpenChange={setShowReturnDialog}
+        entity={returnEntity}
+        presetOrder={returnPresetOrder}
+        onSuccess={fetchOrders}
       />
     </div>
   );

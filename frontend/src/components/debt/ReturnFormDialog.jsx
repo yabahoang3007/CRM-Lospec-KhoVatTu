@@ -45,11 +45,30 @@ const formatCurrency = (val) =>
     val || 0
   );
 
+const mapOrderItems = (items) =>
+  (items || []).map((it) => ({
+    product_id: it.product_id,
+    product_name: it.product_name,
+    product_sku: it.product_sku,
+    unit: it.unit,
+    unit_price: Number(it.unit_price) || 0,
+    quantity: Number(it.quantity) || 1,
+  }));
+
 /**
  * Form ghi phiếu trả hàng (khách trả lại sản phẩm) — giảm công nợ + hoàn tồn kho.
  * @param {Object} entity - Khách hàng đang mở { id, name, phone, address, balance }
+ * @param {Object} [presetOrder] - Mở sẵn từ 1 hóa đơn cụ thể (bấm "Trả hàng"
+ *   ngay trong màn xem lại đơn hàng) — { id, order_number, items }. Bỏ qua
+ *   bước chọn hóa đơn, điền sẵn luôn danh sách hàng của đơn đó.
  */
-export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
+export function ReturnFormDialog({
+  open,
+  onOpenChange,
+  entity,
+  presetOrder,
+  onSuccess,
+}) {
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState({});
   const [searchTerm, setSearchTerm] = useState("");
@@ -64,21 +83,34 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
   // Chỉ hiện 1 cách lấy hàng trả tại 1 thời điểm — tránh rối vì vừa có gợi ý
   // hóa đơn, vừa có ô tìm tay cùng lúc trên màn hình.
   const [mode, setMode] = useState("order");
+  // Mở từ 1 hóa đơn cụ thể (presetOrder) -> khóa luôn bước chọn hóa đơn,
+  // vào thẳng danh sách hàng để trả nhanh; bấm "Đổi hóa đơn khác" mới hiện
+  // lại 2 lựa chọn như bình thường.
+  const [presetLocked, setPresetLocked] = useState(false);
   const [items, setItems] = useState([]);
   const [discount, setDiscount] = useState("0");
   const [notes, setNotes] = useState("");
 
   useEffect(() => {
     if (open) {
-      setItems([]);
       setDiscount("0");
       setNotes("");
       setSearchTerm("");
       setSearchResults([]);
       setPurchasedProducts([]);
       setCustomerOrders([]);
-      setSelectedOrderId("");
       setMode("order");
+
+      if (presetOrder) {
+        setItems(mapOrderItems(presetOrder.items));
+        setSelectedOrderId(presetOrder.id);
+        setPresetLocked(true);
+      } else {
+        setItems([]);
+        setSelectedOrderId("");
+        setPresetLocked(false);
+      }
+
       api
         .get("/settings")
         .then(({ data }) => setSettings(data || {}))
@@ -97,12 +129,12 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
             setCustomerOrders(rows);
             // Khách chưa có hóa đơn nào thì chuyển thẳng sang tìm tay, đỡ
             // phải tự bấm qua tab "Tìm sản phẩm thủ công".
-            if (rows.length === 0) setMode("manual");
+            if (rows.length === 0 && !presetOrder) setMode("manual");
           })
           .catch(() => {});
       }
     }
-  }, [open, entity?.id]);
+  }, [open, entity?.id, presetOrder?.id]);
 
   // Chọn 1 hóa đơn cũ của khách -> tự lấy toàn bộ sản phẩm trong hóa đơn đó
   // ra làm gợi ý trả hàng, thay vì phải tìm & thêm thủ công từng món.
@@ -111,14 +143,7 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
     setLoadingOrderItems(true);
     try {
       const { data } = await api.get(`/orders/${orderId}`);
-      const orderItems = (data.items || []).map((it) => ({
-        product_id: it.product_id,
-        product_name: it.product_name,
-        product_sku: it.product_sku,
-        unit: it.unit,
-        unit_price: Number(it.unit_price) || 0,
-        quantity: Number(it.quantity) || 1,
-      }));
+      const orderItems = mapOrderItems(data.items);
       setItems(orderItems);
       toast.success(
         `Đã lấy ${orderItems.length} sản phẩm từ hóa đơn ${data.order_number}`
@@ -273,35 +298,51 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          <div className="space-y-2">
-            <Label>Bước 1 — Chọn cách lấy hàng trả</Label>
-            <div className="flex gap-2">
+          {presetLocked ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border-2 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm">
+              <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
+                <FileText className="h-4 w-4" /> Đang trả hàng từ hóa đơn{" "}
+                {presetOrder?.order_number}
+              </span>
               <button
                 type="button"
-                onClick={() => setMode("order")}
-                className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
-                  mode === "order"
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                    : "border-gray-200 text-gray-600 hover:bg-gray-50"
-                }`}
+                className="text-emerald-700 underline text-xs shrink-0"
+                onClick={() => setPresetLocked(false)}
               >
-                <FileText className="h-4 w-4" /> Từ hóa đơn đã mua
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("manual")}
-                className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
-                  mode === "manual"
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                    : "border-gray-200 text-gray-600 hover:bg-gray-50"
-                }`}
-              >
-                <Search className="h-4 w-4" /> Tìm sản phẩm thủ công
+                Đổi hóa đơn khác / thêm sản phẩm
               </button>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-2">
+              <Label>Bước 1 — Chọn cách lấy hàng trả</Label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMode("order")}
+                  className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                    mode === "order"
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                      : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  <FileText className="h-4 w-4" /> Từ hóa đơn đã mua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("manual")}
+                  className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg border-2 px-3 py-2 text-sm font-medium transition-colors ${
+                    mode === "manual"
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                      : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  <Search className="h-4 w-4" /> Tìm sản phẩm thủ công
+                </button>
+              </div>
+            </div>
+          )}
 
-          {mode === "order" && (
+          {!presetLocked && mode === "order" && (
             <div className="space-y-2">
               <Label className="text-gray-600 font-normal">
                 Chọn 1 hóa đơn của khách — hệ thống tự điền toàn bộ hàng trong
@@ -341,7 +382,7 @@ export function ReturnFormDialog({ open, onOpenChange, entity, onSuccess }) {
             </div>
           )}
 
-          {mode === "manual" && (
+          {!presetLocked && mode === "manual" && (
             <div className="space-y-2 relative">
               <Label className="text-gray-600 font-normal">
                 Gõ tên hoặc mã sản phẩm, bấm vào kết quả để thêm vào danh sách
