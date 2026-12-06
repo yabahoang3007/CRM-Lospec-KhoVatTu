@@ -9,6 +9,7 @@ import {
   Wallet,
   HandCoins,
   FileSpreadsheet,
+  BookOpen,
 } from "lucide-react";
 
 // Danh sách chức năng dùng chung cho Sidebar và thanh tra cứu nhanh.
@@ -75,6 +76,12 @@ export const menuItems = [
     icon: Wallet,
     name: "Chi phí",
     path: "/finances",
+    roles: ["staff", "manager", "admin"],
+  },
+  {
+    icon: BookOpen,
+    name: "Hướng dẫn sử dụng",
+    path: "/guide",
     roles: ["staff", "manager", "admin"],
   },
   {
